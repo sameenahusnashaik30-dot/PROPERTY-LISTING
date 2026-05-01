@@ -52,11 +52,26 @@ const register = async (req, res) => {
       password: hashedPassword,
       role: role === 'seller' ? 'seller' : 'buyer',
       verificationToken,
-      isVerified: true
+      isVerified: false
     });
     await user.save();
 
-    res.status(201).send({ message: 'User registered successfully!' });
+    // Send verification email
+    if (email) {
+      const verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+      try {
+        await transporter.sendMail({
+          to: email,
+          subject: 'Verify your email',
+          html: `<p>Welcome! Click <a href="${verificationUrl}">here</a> to verify your email address.</p>
+                 <p>This link will expire in 24 hours.</p>`
+        });
+      } catch (emailError) {
+        console.error('Email sending failed:', emailError);
+      }
+    }
+
+    res.status(201).send({ message: 'User registered successfully! Check your email for verification link.' });
   } catch (e) {
     if (e.code === 11000) {
       const duplicateKey = Object.keys(e.keyValue)[0];
